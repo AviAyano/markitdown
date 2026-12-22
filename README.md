@@ -25,6 +25,14 @@ MarkItDown currently supports the conversion from:
 
 NOTE: Image captioning and speech transcription rely on web-hosted services.
 
+### Hebrew
+
+Hebrew files are converted like any others, with no option to set. Text in PDF files comes out in
+reading order, including embedded English and numbers, with table columns from right to left. For a
+text file in a legacy Hebrew encoding that is not recognized, pass it explicitly: `markitdown file.txt -c cp1255`.
+To transcribe Hebrew audio, use `MarkItDown().convert("audio.mp3", language="he-IL")`. Scanned PDFs hold
+images rather than text, so they need [OCR](packages/markitdown-ocr/README.md) or one of the Azure services below.
+
 ## Why Markdown?
 
 Markdown is extremely close to plain text, with minimal markup or formatting, but still
