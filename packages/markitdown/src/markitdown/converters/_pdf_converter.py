@@ -75,6 +75,7 @@ try:
     import pdfminer.high_level
     import pdfplumber
     from ..converter_utils._pdf import open_pdf, extract_text
+    from ..converter_utils._pdf_rtl import extract_hebrew_page
 except ImportError:
     _dependency_exc_info = sys.exc_info()
 
@@ -129,7 +130,9 @@ def _to_markdown_table(table: list[list[str]], include_separator: bool = True) -
     return "\n".join(md)
 
 
-def _extract_form_content_from_words(page: Any) -> str | None:
+def _extract_form_content_from_words(
+    page: Any, words: list[dict] | None = None
+) -> str | None:
     """
     Extract form-style content from a PDF page by analyzing word positions.
     This handles borderless forms/tables where words are aligned in columns.
@@ -140,8 +143,11 @@ def _extract_form_content_from_words(page: Any) -> str | None:
 
     Returns None if the page doesn't appear to be a form-style document,
     indicating that pdfminer should be used instead for better text spacing.
+
+    Positioned words may be given instead of extracting them from the page.
     """
-    words = page.extract_words(keep_blank_chars=True, x_tolerance=3, y_tolerance=3)
+    if words is None:
+        words = page.extract_words(keep_blank_chars=True, x_tolerance=3, y_tolerance=3)
     if not words:
         return None
 
@@ -575,11 +581,16 @@ class PdfConverter(DocumentConverter):
                 # Close page caches promptly; character budgets cover allocation
                 # within each page and all extraction passes in this conversion.
                 markdown_chunks = PdfTextParts()
+                # Pages whose layout must be kept instead of pdfminer's output
                 form_page_count = 0
                 with open_pdf(pdf_bytes) as pdf:
                     for page in pdf.pages:
                         try:
-                            page_content = _extract_form_content_from_words(page)
+                            page_content = extract_hebrew_page(
+                                page, _extract_form_content_from_words
+                            )
+                            if page_content is None:
+                                page_content = _extract_form_content_from_words(page)
                             if page_content is not None:
                                 form_page_count += 1
                                 if page_content.strip():

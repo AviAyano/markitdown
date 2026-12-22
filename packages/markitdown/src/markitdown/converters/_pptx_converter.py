@@ -10,6 +10,7 @@ from typing import BinaryIO, Any, Optional
 from ._html_converter import HtmlConverter
 from ._llm_caption import llm_caption
 from ..converter_utils._image import _parse_image_html
+from ..converter_utils._rtl import is_mostly_hebrew
 from .._base_converter import DocumentConverter, DocumentConverterResult
 from .._stream_info import StreamInfo
 from .._exceptions import MissingDependencyException, MISSING_DEPENDENCY_MESSAGE
@@ -29,6 +30,33 @@ ACCEPTED_MIME_TYPE_PREFIXES = [
 ]
 
 ACCEPTED_FILE_EXTENSIONS = [".pptx"]
+
+
+def _get_shapes_text(shapes: Any) -> str:
+    """Collect the text of shapes, including those inside groups and tables."""
+    parts: list[str] = []
+    for shape in shapes:
+        if shape.shape_type == pptx.enum.shapes.MSO_SHAPE_TYPE.GROUP:  # type: ignore[attr-defined]
+            parts.append(_get_shapes_text(shape.shapes))
+        elif shape.has_text_frame:
+            parts.append(shape.text or "")
+        elif shape.has_table:
+            parts.extend(
+                cell.text or "" for row in shape.table.rows for cell in row.cells
+            )
+    return "\n".join(parts)
+
+
+def _sort_shapes(shapes: Any, rtl: bool) -> list[Any]:
+    """Sort shapes in reading order: by row, then from the side reading starts."""
+
+    def key(shape: Any) -> tuple[float, float]:
+        top = float("-inf") if shape.top is None else shape.top
+        if shape.left is None:
+            return top, float("-inf")
+        return top, -(shape.left + (shape.width or 0)) if rtl else shape.left
+
+    return sorted(shapes, key=key)
 
 
 class PptxConverter(DocumentConverter):
@@ -88,6 +116,8 @@ class PptxConverter(DocumentConverter):
             md_content += f"\n\n<!-- Slide number: {slide_num} -->\n"
 
             title = slide.shapes.title
+            # A Hebrew slide reads from right to left
+            rtl = is_mostly_hebrew(_get_shapes_text(slide.shapes))
 
             def get_shape_content(shape, **kwargs):
                 nonlocal md_content
@@ -114,23 +144,11 @@ class PptxConverter(DocumentConverter):
 
                 # Group Shapes
                 if shape.shape_type == pptx.enum.shapes.MSO_SHAPE_TYPE.GROUP:
-                    sorted_shapes = sorted(
-                        shape.shapes,
-                        key=lambda x: (
-                            float("-inf") if x.top is None else x.top,
-                            float("-inf") if x.left is None else x.left,
-                        ),
-                    )
+                    sorted_shapes = _sort_shapes(shape.shapes, rtl)
                     for subshape in sorted_shapes:
                         get_shape_content(subshape, **kwargs)
 
-            sorted_shapes = sorted(
-                slide.shapes,
-                key=lambda x: (
-                    float("-inf") if x.top is None else x.top,
-                    float("-inf") if x.left is None else x.left,
-                ),
-            )
+            sorted_shapes = _sort_shapes(slide.shapes, rtl)
             for shape in sorted_shapes:
                 get_shape_content(shape, **kwargs)
 
