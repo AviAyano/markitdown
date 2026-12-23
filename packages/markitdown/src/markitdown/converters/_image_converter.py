@@ -1,5 +1,6 @@
 from typing import BinaryIO, Any, Union
 import base64
+import io
 import mimetypes
 from ._exiftool import exiftool_metadata
 from .._base_converter import DocumentConverter, DocumentConverterResult
@@ -12,10 +13,16 @@ ACCEPTED_MIME_TYPE_PREFIXES = [
 
 ACCEPTED_FILE_EXTENSIONS = [".jpg", ".jpeg", ".png"]
 
+# Formats that are only useful when their text can be read
+OCR_MIME_TYPE_PREFIXES = ["image/tiff", "image/bmp", "image/webp", "image/gif"]
+
+OCR_FILE_EXTENSIONS = [".tif", ".tiff", ".bmp", ".webp", ".gif"]
+
 
 class ImageConverter(DocumentConverter):
     """
     Converts images to markdown via extraction of metadata (if `exiftool` is installed), and description via a multimodal LLM (if an llm_client is configured).
+    If local OCR is enabled, the text in the image is included, and more image formats are accepted.
     """
 
     def accepts(
@@ -27,10 +34,16 @@ class ImageConverter(DocumentConverter):
         mimetype = (stream_info.mimetype or "").lower()
         extension = (stream_info.extension or "").lower()
 
-        if extension in ACCEPTED_FILE_EXTENSIONS:
+        extensions = list(ACCEPTED_FILE_EXTENSIONS)
+        prefixes = list(ACCEPTED_MIME_TYPE_PREFIXES)
+        if kwargs.get("local_ocr") is not None:
+            extensions += OCR_FILE_EXTENSIONS
+            prefixes += OCR_MIME_TYPE_PREFIXES
+
+        if extension in extensions:
             return True
 
-        for prefix in ACCEPTED_MIME_TYPE_PREFIXES:
+        for prefix in prefixes:
             if mimetype.startswith(prefix):
                 return True
 
@@ -64,6 +77,17 @@ class ImageConverter(DocumentConverter):
             ]:
                 if f in metadata:
                     md_content += f"{f}: {metadata[f]}\n"
+
+        # Read the text in the image, on this computer
+        local_ocr = kwargs.get("local_ocr")
+        if local_ocr is not None:
+            cur_pos = file_stream.tell()
+            try:
+                ocr_text = local_ocr.read_image_file(io.BytesIO(file_stream.read()))
+            finally:
+                file_stream.seek(cur_pos)
+            if ocr_text:
+                md_content += ("\n" if md_content else "") + ocr_text + "\n"
 
         # Try describing the image with GPT
         llm_client = kwargs.get("llm_client")

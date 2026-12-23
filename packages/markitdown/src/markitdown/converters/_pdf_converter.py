@@ -76,6 +76,7 @@ try:
     import pdfplumber
     from ..converter_utils._pdf import open_pdf, extract_text
     from ..converter_utils._pdf_rtl import extract_hebrew_page
+    from ..converter_utils._pdf_ocr import OcrError, ocr_page
 except ImportError:
     _dependency_exc_info = sys.exc_info()
 
@@ -527,6 +528,7 @@ class PdfConverter(DocumentConverter):
     Converts PDFs to Markdown.
     Supports extracting tables into aligned Markdown format (via pdfplumber).
     Falls back to pdfminer if pdfplumber is missing or fails.
+    If local OCR is enabled, scanned pages are read with it.
     """
 
     def accepts(
@@ -576,6 +578,8 @@ class PdfConverter(DocumentConverter):
 
         assert isinstance(file_stream, io.IOBase)
 
+        local_ocr = kwargs.get("local_ocr")
+
         with read_pdf(file_stream) as pdf_bytes:
             try:
                 # Close page caches promptly; character budgets cover allocation
@@ -586,9 +590,13 @@ class PdfConverter(DocumentConverter):
                 with open_pdf(pdf_bytes) as pdf:
                     for page in pdf.pages:
                         try:
-                            page_content = extract_hebrew_page(
-                                page, _extract_form_content_from_words
-                            )
+                            page_content = None
+                            if local_ocr is not None:
+                                page_content = ocr_page(page, pdf_bytes, local_ocr)
+                            if page_content is None:
+                                page_content = extract_hebrew_page(
+                                    page, _extract_form_content_from_words
+                                )
                             if page_content is None:
                                 page_content = _extract_form_content_from_words(page)
                             if page_content is not None:
@@ -608,7 +616,7 @@ class PdfConverter(DocumentConverter):
                     markdown = extract_text(pdf_bytes)
                 else:
                     markdown = markdown_chunks.join().strip()
-            except ResourceLimitExceeded:
+            except (ResourceLimitExceeded, OcrError):
                 raise
             except Exception:
                 # Also detects a budget failure wrapped by a parser exception.

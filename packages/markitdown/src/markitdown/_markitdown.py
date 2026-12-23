@@ -21,6 +21,7 @@ from ._charset import detect_charset
 from ._stream_info import StreamInfo
 from ._archive import ArchiveLimits, archive_context
 from ._pdf_limits import PdfLimits, PdfInputGuard, pdf_context
+from .converter_utils._ocr import TesseractOCR
 from ._uri_utils import iter_data_uri, file_uri_to_path
 
 from .converters import (
@@ -188,6 +189,7 @@ class MarkItDown:
         self._llm_prompt: Union[str | None] = None
         self._exiftool_path: Union[str | None] = None
         self._style_map: Union[str | None] = None
+        self._local_ocr: Optional[TesseractOCR] = None
 
         # Register the converters
         self._converters: List[ConverterRegistration] = []
@@ -213,6 +215,11 @@ class MarkItDown:
             self._llm_prompt = kwargs.get("llm_prompt")
             self._exiftool_path = kwargs.get("exiftool_path")
             self._style_map = kwargs.get("style_map")
+            if kwargs.get("enable_ocr"):
+                self._local_ocr = TesseractOCR(
+                    languages=kwargs.get("ocr_languages"),
+                    tesseract_path=kwargs.get("tesseract_path"),
+                )
 
             if self._exiftool_path is None:
                 self._exiftool_path = os.getenv("EXIFTOOL_PATH")
@@ -706,6 +713,9 @@ class MarkItDown:
 
                 if "exiftool_path" not in _kwargs and self._exiftool_path is not None:
                     _kwargs["exiftool_path"] = self._exiftool_path
+
+                if "local_ocr" not in _kwargs and self._local_ocr is not None:
+                    _kwargs["local_ocr"] = self._local_ocr
 
                 # Add the list of converters for nested processing
                 _kwargs["_parent_converters"] = self._converters
