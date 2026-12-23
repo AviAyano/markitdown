@@ -30,8 +30,8 @@ NOTE: Image captioning and speech transcription rely on web-hosted services.
 Hebrew files are converted like any others, with no option to set. Text in PDF files comes out in
 reading order, including embedded English and numbers, with table columns from right to left. For a
 text file in a legacy Hebrew encoding that is not recognized, pass it explicitly: `markitdown file.txt -c cp1255`.
-To transcribe Hebrew audio, use `MarkItDown().convert("audio.mp3", language="he-IL")`. Scanned PDFs hold
-images rather than text, so they need [OCR](packages/markitdown-ocr/README.md) or one of the Azure services below.
+To transcribe Hebrew audio, use `MarkItDown().convert("audio.mp3", language="he-IL")`. Images and scanned
+PDFs need [local OCR](#local-ocr).
 
 ## Why Markdown?
 
@@ -114,11 +114,42 @@ At the moment, the following optional dependencies are available:
 * `[xlsx]` Installs dependencies for Excel files
 * `[xls]` Installs dependencies for older Excel files
 * `[pdf]` Installs dependencies for PDF files
+* `[ocr]` Installs dependencies for [local OCR](#local-ocr) of images (add `[pdf]` for scanned PDF files)
 * `[outlook]` Installs dependencies for Outlook messages
 * `[az-doc-intel]` Installs dependencies for Azure Document Intelligence
 * `[az-content-understanding]` Installs dependencies for Azure Content Understanding
 * `[audio-transcription]` Installs dependencies for audio transcription of wav and mp3 files
 * `[youtube-transcription]` Installs dependencies for fetching YouTube video transcription
+
+### Local OCR
+
+The `--ocr` option reads the text in images (PNG, JPEG, TIFF, BMP, WebP, GIF) and in scanned PDF pages,
+in Hebrew and English by default. It runs on your computer with [Tesseract](https://github.com/tesseract-ocr/tesseract),
+which is free, and sends nothing over the network:
+
+```bash
+markitdown scan.pdf --ocr -o scan.md
+```
+
+Tesseract is a separate program, which has to be installed once:
+
+* conda, on any system: `conda install -c conda-forge tesseract` (includes Hebrew)
+* Windows without conda: the [UB Mannheim installer](https://github.com/UB-Mannheim/tesseract/wiki), selecting Hebrew under "Additional language data"
+* Debian/Ubuntu: `sudo apt install tesseract-ocr tesseract-ocr-heb`
+* macOS: `brew install tesseract tesseract-lang`
+
+Use `--ocr-languages` for other languages, such as `--ocr-languages ara+eng`, and the `TESSERACT_PATH`
+environment variable if the program is not found. In Python:
+
+```python
+from markitdown import MarkItDown
+
+md = MarkItDown(enable_ocr=True, ocr_languages="heb+eng")
+print(md.convert("scan.png").markdown)
+```
+
+PDF pages that already have text are converted as usual. Images inside Word, PowerPoint, Excel and
+text PDF pages are not read. OCR makes mistakes, so check names and numbers that matter.
 
 ### Plugins
 

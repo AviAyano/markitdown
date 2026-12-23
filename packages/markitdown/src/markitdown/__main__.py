@@ -10,6 +10,7 @@ from typing import Any, BinaryIO, Dict
 from textwrap import dedent
 from importlib.metadata import entry_points
 from .__about__ import __version__
+from ._exceptions import MissingDependencyException
 from ._markitdown import MarkItDown, StreamInfo, DocumentConverterResult
 
 
@@ -181,6 +182,19 @@ def main():
         help="Keep data URIs (like base64-encoded images) in the output. By default, data URIs are truncated.",
     )
 
+    parser.add_argument(
+        "--ocr",
+        action="store_true",
+        help="Read text in images and scanned PDF pages, on this computer. Requires the Tesseract program.",
+    )
+
+    parser.add_argument(
+        "--ocr-languages",
+        type=str,
+        default=None,
+        help="Tesseract language codes to read with --ocr, joined by '+'. Defaults to 'heb+eng'.",
+    )
+
     parser.add_argument("filename", nargs="?")
     args = parser.parse_args()
 
@@ -243,6 +257,12 @@ def main():
             )
         sys.exit(0)
 
+    ocr_kwargs: Dict[str, Any] = {}
+    if args.ocr:
+        ocr_kwargs = {"enable_ocr": True, "ocr_languages": args.ocr_languages}
+    elif args.ocr_languages is not None:
+        _exit_with_error("--ocr-languages requires --ocr.")
+
     if args.use_docintel:
         if args.endpoint is None:
             _exit_with_error(
@@ -273,7 +293,7 @@ def main():
             if fields:
                 docintel_kwargs["docintel_query_fields"] = fields
 
-        markitdown = MarkItDown(enable_plugins=args.use_plugins, **docintel_kwargs)
+        markitdown = _create_markitdown(args, **ocr_kwargs, **docintel_kwargs)
     elif args.use_cu:
         if args.cu_endpoint is None:
             _exit_with_error(
@@ -302,9 +322,9 @@ def main():
                     _exit_with_error(f"Unknown file type: {name}")
             cu_kwargs["cu_file_types"] = cu_types
 
-        markitdown = MarkItDown(enable_plugins=args.use_plugins, **cu_kwargs)
+        markitdown = _create_markitdown(args, **ocr_kwargs, **cu_kwargs)
     else:
-        markitdown = MarkItDown(enable_plugins=args.use_plugins)
+        markitdown = _create_markitdown(args, **ocr_kwargs)
 
     if args.filename is None:
         # Windows pipe-backed stdin can report seekable() even though it cannot rewind.
@@ -319,6 +339,15 @@ def main():
         )
 
     _handle_output(args, result)
+
+
+def _create_markitdown(args, **kwargs: Any) -> MarkItDown:
+    try:
+        return MarkItDown(enable_plugins=args.use_plugins, **kwargs)
+    except MissingDependencyException as exc:
+        # Raised when OCR was requested, but cannot run
+        _exit_with_error(str(exc))
+        raise
 
 
 def _handle_output(args, result: DocumentConverterResult):
