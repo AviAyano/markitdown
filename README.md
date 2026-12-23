@@ -73,7 +73,7 @@ markitdown "scan.pdf" --ocr -o "scan.md"
 
 אם לא ידוע אם ה-PDF סרוק, אפשר תמיד להוסיף <code dir="ltr">--ocr</code>. עמודים שכבר יש בהם טקסט יומרו כרגיל.
 
-להמרת כל קובצי ה-PDF, ה-Word והתמונות בתיקייה בבת אחת:
+להמרת כל קובצי ה-PDF, ה-Office והתמונות בתיקייה בבת אחת:
 
 </div>
 
@@ -83,7 +83,7 @@ for %f in (*.pdf *.docx *.pptx *.xlsx *.png *.jpg) do markitdown "%f" --ocr -o "
 
 <div dir="rtl">
 
-### Mac ו-Linux
+### התקנה ב-Mac וב-Linux
 
 מתקינים את [Miniforge](https://github.com/conda-forge/miniforge#install), ומריצים בטרמינל:
 
