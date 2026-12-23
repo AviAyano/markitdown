@@ -3,6 +3,128 @@
 [![PyPI](https://img.shields.io/pypi/v/markitdown.svg)](https://pypi.org/project/markitdown/)
 ![PyPI - Downloads](https://img.shields.io/pypi/dd/markitdown)
 
+> [!NOTE]
+> This is a fork of [microsoft/markitdown](https://github.com/microsoft/markitdown) that adds correct Hebrew conversion and free, local text recognition (OCR) for images and scanned PDFs.
+> `pip install markitdown` installs Microsoft's version, without these additions. To get this version, follow the [Hebrew guide](#hebrew-guide) below or [Installation](#installation).
+
+<a id="hebrew-guide"></a>
+<div dir="rtl">
+
+## התקנה מהירה בעברית
+
+הכלי ממיר קבצים לטקסט בפורמט Markdown, שנוח להעביר ל-ChatGPT, ל-Claude ולכלים דומים. הוא מתאים **גם לעברית וגם לתמונות**:
+
+| סוג הקובץ | עברית | מה צריך להוסיף לפקודה |
+| --- | --- | --- |
+| PDF רגיל, Word, PowerPoint, Excel, HTML, CSV | כן | כלום |
+| תמונות: PNG, JPG, TIFF, BMP, WebP, GIF | כן | <code dir="ltr">--ocr</code> |
+| PDF סרוק | כן | <code dir="ltr">--ocr</code> |
+
+זיהוי הטקסט בתמונות רץ במחשב שלכם, בחינם, והקובץ לא נשלח לשום מקום.
+
+### התקנה ב-Windows (פעם אחת)
+
+**1.** מורידים ומתקינים את [Miniforge](https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Windows-x86_64.exe), עם כל אפשרויות ברירת המחדל. הוא חינמי וכולל את Python. אם כבר מותקן אצלכם Anaconda, אפשר לדלג על השלב הזה.
+
+**2.** פותחים מתפריט התחל את **Miniforge Prompt** (או **Anaconda Prompt**), ומריצים את הפקודות אחת אחרי השנייה:
+
+</div>
+
+```bat
+conda create -y -n markitdown --override-channels -c conda-forge python=3.11 "vc14_runtime>=14.44" tesseract
+```
+
+```bat
+conda activate markitdown
+```
+
+```bat
+pip install "markitdown[all] @ https://github.com/AviAyano/markitdown/archive/refs/heads/main.zip#subdirectory=packages/markitdown"
+```
+
+<div dir="rtl">
+
+אין צורך ב-Git או בחשבון GitHub. הפקודה הראשונה מתקינה גם את Tesseract, תוכנת זיהוי הטקסט, יחד עם עברית ואנגלית.
+
+### שימוש
+
+בכל פעם פותחים את **Miniforge Prompt** (או **Anaconda Prompt**), מפעילים את הסביבה ועוברים לתיקייה של הקבצים, למשל Downloads:
+
+</div>
+
+```bat
+conda activate markitdown
+cd /d "%USERPROFILE%\Downloads"
+```
+
+<div dir="rtl">
+
+ואז ממירים. את שם הקובץ כותבים בתוך מירכאות:
+
+</div>
+
+```bat
+markitdown "document.docx" -o "document.md"
+markitdown "image.png" --ocr -o "image.md"
+markitdown "scan.pdf" --ocr -o "scan.md"
+```
+
+<div dir="rtl">
+
+אם לא ידוע אם ה-PDF סרוק, אפשר תמיד להוסיף <code dir="ltr">--ocr</code>. עמודים שכבר יש בהם טקסט יומרו כרגיל.
+
+להמרת כל קובצי ה-PDF, ה-Word והתמונות בתיקייה בבת אחת:
+
+</div>
+
+```bat
+for %f in (*.pdf *.docx *.pptx *.xlsx *.png *.jpg) do markitdown "%f" --ocr -o "%f.md"
+```
+
+<div dir="rtl">
+
+### Mac ו-Linux
+
+מתקינים את [Miniforge](https://github.com/conda-forge/miniforge#install), ומריצים בטרמינל:
+
+</div>
+
+```bash
+conda create -y -n markitdown --override-channels -c conda-forge python=3.11 tesseract
+conda activate markitdown
+pip install "markitdown[all] @ https://github.com/AviAyano/markitdown/archive/refs/heads/main.zip#subdirectory=packages/markitdown"
+```
+
+<div dir="rtl">
+
+### עדכון לגרסה חדשה
+
+</div>
+
+```bat
+conda activate markitdown
+pip install --force-reinstall "markitdown[all] @ https://github.com/AviAyano/markitdown/archive/refs/heads/main.zip#subdirectory=packages/markitdown"
+```
+
+<div dir="rtl">
+
+### אם משהו לא עובד
+
+- **הפקודה markitdown לא מוכרת:** צריך להריץ קודם `conda activate markitdown`, בכל חלון חדש.
+- **הפקודה מסתיימת בלי הודעה ובלי ליצור קובץ:** הכלי הותקן מחוץ לסביבה הנפרדת, למשל ישירות ב-Anaconda. מתקינים שוב לפי ההוראות למעלה.
+- **ההתקנה נתקעת על Solving environment:** זה קורה ב-Anaconda ישנה. עוצרים עם Ctrl+C ומוסיפים לסוף הפקודה הראשונה <code dir="ltr">--solver libmamba</code>.
+- **התוצאה ריקה:** כנראה שזו תמונה או PDF סרוק. מוסיפים <code dir="ltr">--ocr</code>.
+
+### מה חשוב לדעת
+
+- זיהוי טקסט בתמונות אינו מושלם, במיוחד בשורות שמערבבות עברית ואנגלית. כדאי לבדוק שמות, סכומים ומספרים.
+- כתב יד לא נתמך, וגם לא תמונות שנמצאות בתוך קובצי Word, PowerPoint ו-Excel.
+- המרת קובצי שמע לטקסט, בניגוד לשאר, שולחת את ההקלטה לשירות של Google.
+
+</div>
+
+## About MarkItDown
+
 > [!IMPORTANT]
 > MarkItDown performs I/O with the privileges of the current process. Like open() or requests.get(), it will access resources that the process itself can access. Sanitize your inputs in untrusted environments, and call the narrowest `convert_*` function needed for your use case (e.g., `convert_stream()`, or `convert_local()`). See the [Security Considerations](#security-considerations) section of the documentation for more information.
 
@@ -14,7 +136,7 @@ MarkItDown currently supports the conversion from:
 - PowerPoint
 - Word
 - Excel
-- Images (EXIF metadata and captioning)
+- Images (text with [local OCR](#local-ocr), EXIF metadata, and captioning)
 - Audio (EXIF metadata and speech transcription)
 - HTML
 - Text-based formats (CSV, JSON, XML)
@@ -61,10 +183,18 @@ conda activate markitdown
 
 ## Installation
 
-To install MarkItDown, use pip: `pip install 'markitdown[all]'`. Alternatively, you can install it from the source:
+To install this version, with Hebrew support and local OCR, use pip:
 
 ```bash
-git clone git@github.com:microsoft/markitdown.git
+pip install "markitdown[all] @ https://github.com/AviAyano/markitdown/archive/refs/heads/main.zip#subdirectory=packages/markitdown"
+```
+
+To read text from images and scanned PDFs, also install Tesseract, as described in [Local OCR](#local-ocr).
+
+`pip install 'markitdown[all]'` installs Microsoft's version from PyPI instead. Alternatively, you can install from the source:
+
+```bash
+git clone https://github.com/AviAyano/markitdown.git
 cd markitdown
 pip install -e 'packages/markitdown[all]'
 ```
@@ -93,7 +223,7 @@ cat path-to-file.pdf | markitdown
 MarkItDown has optional dependencies for activating various file formats. Earlier in this document, we installed all optional dependencies with the `[all]` option. However, you can also install them individually for more control. For example:
 
 ```bash
-pip install 'markitdown[pdf, docx, pptx]'
+pip install "markitdown[pdf,docx,pptx] @ https://github.com/AviAyano/markitdown/archive/refs/heads/main.zip#subdirectory=packages/markitdown"
 ```
 
 will install only the dependencies for PDF, DOCX, and PPTX files.
